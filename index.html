@@ -1680,9 +1680,9 @@
       const trx = DB.keuangan.filter(t => t.jenis === 'Pemasukan' && t.nisn === nisn);
       let tt = 0, tb = 0;
 
-      // Daftar bulan spesifik milik Tahun Ajaran aktif agar SPP tahun lalu tidak ikut terbaca
-      const bulanGanjil = ['juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
-      const bulanGenap = ['januari', 'februari', 'maret', 'april', 'mei', 'juni'];
+      // Daftar bulan (termasuk singkatan umum) milik Tahun Ajaran aktif
+      const bulanGanjil = ['juli', 'jul', 'agustus', 'agust', 'agu', 'september', 'sept', 'sep', 'oktober', 'okt', 'november', 'nov', 'desember', 'des'];
+      const bulanGenap = ['januari', 'jan', 'februari', 'feb', 'maret', 'mar', 'april', 'apr', 'mei', 'juni', 'jun'];
 
       const rincian = items.map(it => {
         const b = trx.filter(t => {
@@ -1690,23 +1690,23 @@
           if (!cocokKw) return false;
           if (it.isSpp) {
             const ket = String(t.keterangan || '').toLowerCase();
-            // Hanya cocokkan jika keterangan eksplisit memuat pasangan Bulan + Tahun milik TA aktif:
-            // - Juli s.d. Desember wajib bersama tahunAwalTA (misal: "juli 2027")
-            // - Januari s.d. Juni wajib bersama tahunAkhirTA (misal: "januari 2028")
-            const cocokGanjil = ket.includes(String(tahunAwalTA)) && bulanGanjil.some(bln => ket.includes(bln));
-            const cocokGenap = ket.includes(String(tahunAkhirTA)) && bulanGenap.some(bln => ket.includes(bln));
-            if (cocokGanjil || cocokGenap) return true;
+            // Ekstrak semua angka tahun (misal 2025, 2026, 2027) dari keterangan
+            const tahunDiKet = ket.match(/\b20\d{2}\b/g) || [];
+            const sebutTahunAwal = tahunDiKet.includes(String(tahunAwalTA));
+            const sebutTahunAkhir = tahunDiKet.includes(String(tahunAkhirTA));
 
-            // Jika keterangan sama sekali tidak memuat nama bulan & tidak memuat angka tahun apapun,
-            // barulah cocokkan berdasarkan tanggal transaksi di rentang TA aktif.
-            const punyaBulan = [...bulanGanjil, ...bulanGenap].some(bln => ket.includes(bln));
-            const punyaTahun = /\b20\d{2}\b/.test(ket);
-            if (!punyaBulan && !punyaTahun) {
-              const tgl = String(t.tanggal || '');
-              return tgl >= `${tahunAwalTA}-07-01` && tgl <= `${tahunAkhirTA}-06-30`;
+            // Jika keterangan memuat angka tahun, WAJIB cocok dengan pasangan Bulan + Tahun TA aktif:
+            // - Juli s.d. Desember wajib bersama tahunAwalTA (misal: "agustus 2027")
+            // - Januari s.d. Juni wajib bersama tahunAkhirTA (misal: "januari 2028")
+            if (tahunDiKet.length > 0) {
+              const cocokGanjil = sebutTahunAwal && bulanGanjil.some(bln => new RegExp('\\b' + bln + '\\b').test(ket));
+              const cocokGenap = sebutTahunAkhir && bulanGenap.some(bln => new RegExp('\\b' + bln + '\\b').test(ket));
+              return cocokGanjil || cocokGenap;
             }
 
-            return false;
+            // Jika keterangan TIDAK menyebut angka tahun sama sekali, cek berdasarkan tanggal transaksi
+            const tgl = String(t.tanggal || '');
+            return tgl >= `${tahunAwalTA}-07-01` && tgl <= `${tahunAkhirTA}-06-30`;
           }
           return true;
         }).reduce((a, c) => a + (Number(c.nominal) || 0), 0);
