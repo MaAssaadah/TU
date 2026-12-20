@@ -443,6 +443,25 @@
                     <span id="keranjangTotal" class="text-primary-theme">Rp 0</span>
                   </div>
                   <button type="button" onclick="simpanSemuaKeranjang()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center justify-center gap-1.5"><i class="bi bi-check2-all"></i> Simpan Semua Item</button>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="cetakKuitansiGabungan(KERANJANG_TRX)" class="py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold flex items-center justify-center gap-1"><i class="bi bi-printer"></i> Cetak Struk</button>
+                    <button type="button" onclick="kirimWaGabungan(KERANJANG_TRX)" class="py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold flex items-center justify-center gap-1"><i class="bi bi-whatsapp"></i> WA Gabungan</button>
+                  </div>
+                </div>
+
+                <!-- KUITANSI GABUNGAN TERAKHIR (SETELAH DISIMPAN) -->
+                <div id="lastBatchBox" class="hidden pt-3 border-t border-emerald-200 space-y-2 text-xs">
+                  <div class="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                      <span class="font-bold text-emerald-800"><i class="bi bi-receipt mr-1"></i> Struk Gabungan Siap</span>
+                      <button type="button" onclick="document.getElementById('lastBatchBox').classList.add('hidden')" class="text-slate-400 hover:text-slate-600"><i class="bi bi-x-lg"></i></button>
+                    </div>
+                    <div id="lastBatchInfo" class="text-[11px] text-emerald-700"></div>
+                    <div class="grid grid-cols-2 gap-2">
+                      <button type="button" onclick="cetakKuitansiGabungan(LAST_BATCH_TRX, LAST_BATCH_IDS)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white font-semibold flex items-center justify-center gap-1"><i class="bi bi-printer"></i> Cetak 1 Kuitansi</button>
+                      <button type="button" onclick="kirimWaGabungan(LAST_BATCH_TRX, LAST_BATCH_IDS)" class="py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold flex items-center justify-center gap-1"><i class="bi bi-whatsapp"></i> Kirim WA</button>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -810,6 +829,8 @@
     let DB = { siswa: [], keuangan: [], surat: [] };
     let KEGIATAN_LIST = [];
     let KERANJANG_TRX = [];
+    let LAST_BATCH_TRX = [];
+    let LAST_BATCH_IDS = [];
     let _confirmCb = null;
 
     let APP_SETTINGS = {
@@ -1452,9 +1473,19 @@
     function simpanSemuaKeranjang() {
       if (KERANJANG_TRX.length === 0) { showToast('Keranjang masih kosong.', 'error'); return; }
       const items = [...KERANJANG_TRX];
+      const tampilkanStrukTerakhir = (ids) => {
+        LAST_BATCH_TRX = items;
+        LAST_BATCH_IDS = Array.isArray(ids) ? ids : [];
+        const total = items.reduce((a, b) => a + (Number(b.nominal) || 0), 0);
+        const info = document.getElementById('lastBatchInfo');
+        const box = document.getElementById('lastBatchBox');
+        if (info) info.textContent = `${items.length} item tersimpan • Total: ${formatRupiah(total)}`;
+        if (box) box.classList.remove('hidden');
+      };
       if (isPWA() && !navigator.onLine) {
         if (typeof addToOfflineQueue === 'function') addToOfflineQueue('tambahTransaksiMassal', [items]);
         showToast('Offline: Pembayaran gabungan masuk antrean sinkronisasi.', 'info');
+        tampilkanStrukTerakhir([]);
         kosongkanKeranjang();
         resetFormKeuangan();
         return;
@@ -1464,17 +1495,84 @@
         callGasApi('tambahTransaksiMassal', [items]).then(res => {
           hideLoading();
           showToast(res.message, res.success ? 'success' : 'error');
-          if (res.success) { kosongkanKeranjang(); resetFormKeuangan(); refreshData(); }
+          if (res.success) { tampilkanStrukTerakhir(res.ids); kosongkanKeranjang(); resetFormKeuangan(); refreshData(); }
         }).catch(err => { hideLoading(); showToast('Gagal menyimpan gabungan: ' + (err.message || err), 'error'); });
         return;
       }
-      if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS untuk menyimpan.', 'info'); return; }
+      if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS untuk menyimpan.', 'info'); tampilkanStrukTerakhir([]); return; }
       showLoading(`Menyimpan ${items.length} item pembayaran...`);
       google.script.run.withSuccessHandler(res => {
         hideLoading();
         showToast(res.message, res.success ? 'success' : 'error');
-        if (res.success) { kosongkanKeranjang(); resetFormKeuangan(); refreshData(); }
+        if (res.success) { tampilkanStrukTerakhir(res.ids); kosongkanKeranjang(); resetFormKeuangan(); refreshData(); }
       }).withFailureHandler(err => { hideLoading(); showToast('Gagal: ' + err.message, 'error'); }).tambahTransaksiMassal(items);
+    }
+
+    function cetakKuitansiGabungan(items, ids) {
+      if (!Array.isArray(items) || items.length === 0) {
+        showToast('Tidak ada item untuk dicetak.', 'error');
+        return;
+      }
+      const first = items[0];
+      const s = DB.siswa.find(x => x.nisn === first.nisn);
+      const total = items.reduce((a, b) => a + (Number(b.nominal) || 0), 0);
+      const logo = normalizeLogoUrl(APP_SETTINGS.schoolLogo);
+      const noRef = (Array.isArray(ids) && ids.length) ? ids.join(', ') : 'DRAFT-GABUNGAN';
+      const rowsHtml = items.map((it, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td>${it.kategori}</td>
+          <td>${it.keterangan}</td>
+          <td style="text-align:right;">${formatRupiah(it.nominal)}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('printKuitansiArea').innerHTML = `
+        <div class="kop-surat" style="position:relative; min-height:60px;">${logo ? `<img src="${logo}" style="height:56px;width:56px;object-fit:contain;position:absolute;left:0;top:0;">` : ''}<h4>${APP_SETTINGS.schoolName}</h4><p>${APP_SETTINGS.schoolAddress}</p><p>${APP_SETTINGS.schoolPhone}</p></div>
+        <h5 style="text-align:center;text-decoration:underline;margin-bottom:12px;">KUITANSI PEMBAYARAN GABUNGAN</h5>
+        <table style="width:100%;font-size:13px;margin-bottom:10px;">
+          <tr><td style="width:140px;">No. Referensi</td><td>: <b>${noRef}</b></td></tr>
+          <tr><td>Tanggal</td><td>: ${first.tanggal || new Date().toISOString().split('T')[0]}</td></tr>
+          <tr><td>Diterima Dari</td><td>: ${s ? `${s.nama} (${s.kelas})` : (first.nisn || '-')}</td></tr>
+        </table>
+        <table class="print-table" style="margin-bottom:10px;">
+          <thead><tr style="background:#f1f5f9;"><th>No</th><th>Kategori</th><th>Keterangan</th><th style="text-align:right;">Nominal</th></tr></thead>
+          <tbody>
+            ${rowsHtml}
+            <tr style="font-weight:bold;">
+              <td colspan="3" style="text-align:right;">TOTAL BAYAR</td>
+              <td style="text-align:right;">${formatRupiah(total)}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p style="font-size:12.5px;"><b>Terbilang:</b> <i>${terbilang(total)} Rupiah</i></p>
+        <div style="display:flex;justify-content:flex-end;margin-top:24px;font-size:13px;">
+          <div style="text-align:center;width:220px;">
+            <p style="margin-bottom:55px;">${APP_SETTINGS.city}, ${first.tanggal || new Date().toISOString().split('T')[0]}<br>Bendahara,</p>
+            <p style="font-weight:bold;text-decoration:underline;margin:0;color:#000000;">${first.petugas || (CURRENT_USER ? CURRENT_USER.nama : '')}</p>
+          </div>
+        </div>`;
+      document.body.className = 'print-kuitansi';
+      window.print();
+      document.body.className = '';
+    }
+
+    function kirimWaGabungan(items, ids) {
+      if (!Array.isArray(items) || items.length === 0) {
+        showToast('Tidak ada item untuk dikirim.', 'error');
+        return;
+      }
+      const first = items[0];
+      const s = DB.siswa.find(x => x.nisn === first.nisn);
+      if (!s || !s.hp) {
+        showToast('Nomor WA wali belum tersedia untuk siswa ini.', 'error');
+        return;
+      }
+      const total = items.reduce((a, b) => a + (Number(b.nominal) || 0), 0);
+      const list = items.map(it => `- ${it.kategori} (${it.keterangan}): ${formatRupiah(it.nominal)}`).join('\n');
+      const noRef = (Array.isArray(ids) && ids.length) ? `\nRef: ${ids.join(', ')}` : '';
+      const p = `Halo Bapak/Ibu ${s.wali || 'Wali'},\nBerikut bukti pembayaran gabungan a.n. *${s.nama} (${s.kelas})* pada tanggal *${first.tanggal}*:${noRef}\n\n${list}\n\n*Total Bayar: ${formatRupiah(total)}*\n\nTerima kasih,\n${APP_SETTINGS.schoolName}`;
+      window.open(`https://wa.me/${formatNoWa(s.hp)}?text=${encodeURIComponent(p)}`, '_blank');
     }
 
     function getFilteredKeuangan() {
