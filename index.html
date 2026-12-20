@@ -1690,19 +1690,21 @@
           if (!cocokKw) return false;
           if (it.isSpp) {
             const ket = String(t.keterangan || '').toLowerCase();
-            const tgl = String(t.tanggal || '');
-            const tglStart = `${tahunAwalTA}-07-01`;
-            const tglEnd = `${tahunAkhirTA}-06-30`;
-
-            // 1. Jika keterangan eksplisit menyebut bulan + tahunAwalTA (Juli-Desember) atau tahunAkhirTA (Januari-Juni)
+            // Hanya cocokkan jika keterangan eksplisit memuat pasangan Bulan + Tahun milik TA aktif:
+            // - Juli s.d. Desember wajib bersama tahunAwalTA (misal: "juli 2027")
+            // - Januari s.d. Juni wajib bersama tahunAkhirTA (misal: "januari 2028")
             const cocokGanjil = ket.includes(String(tahunAwalTA)) && bulanGanjil.some(bln => ket.includes(bln));
             const cocokGenap = ket.includes(String(tahunAkhirTA)) && bulanGenap.some(bln => ket.includes(bln));
             if (cocokGanjil || cocokGenap) return true;
 
-            // 2. Fallback ketat berdasarkan tanggal transaksi HANYA jika tidak menyebut tahun/bulan TA lain
-            const sebutTahunLain = (ket.includes(String(tahunAwalTA)) && bulanGenap.some(bln => ket.includes(bln))) ||
-                                   (ket.includes(String(tahunAkhirTA)) && bulanGanjil.some(bln => ket.includes(bln)));
-            if (!sebutTahunLain && tgl >= tglStart && tgl <= tglEnd) return true;
+            // Jika keterangan sama sekali tidak memuat nama bulan & tidak memuat angka tahun apapun,
+            // barulah cocokkan berdasarkan tanggal transaksi di rentang TA aktif.
+            const punyaBulan = [...bulanGanjil, ...bulanGenap].some(bln => ket.includes(bln));
+            const punyaTahun = /\b20\d{2}\b/.test(ket);
+            if (!punyaBulan && !punyaTahun) {
+              const tgl = String(t.tanggal || '');
+              return tgl >= `${tahunAwalTA}-07-01` && tgl <= `${tahunAkhirTA}-06-30`;
+            }
 
             return false;
           }
