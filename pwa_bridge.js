@@ -2,7 +2,7 @@
  * PWA Bridge untuk SIM TU & Bendahara (Tanpa API Key)
  * Ganti GAS_API_URL dengan link Web App Google Apps Script Anda yang berakhiran /exec
  */
-const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbxGzjsdcb25skHdpc--2Hkd47VWf-HiosxllXHLkKia6M11GEJd0wLvSXh4vqsDEbH5/exec';
+const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw8wsIt742m5AeWxCgOxO1AU8vO1lkWesDVN6OXm0h3KNvN1hQuBs8fwEyIPyqJBlj7bQ/exec';
 const CACHE_DB_KEY = 'simtu_pwa_cached_db';
 const QUEUE_KEY = 'simtu_pwa_offline_queue';
 
