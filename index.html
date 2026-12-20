@@ -1566,6 +1566,26 @@
         keterangan: document.getElementById('trxKeterangan').value.trim(), nominal: document.getElementById('trxNominal').value,
         petugas: CURRENT_USER ? CURRENT_USER.nama : 'System'
       };
+      if (isPWA() && !navigator.onLine) {
+        if (typeof addToOfflineQueue === 'function') {
+          addToOfflineQueue(editId ? 'editTransaksi' : 'tambahTransaksi', [p]);
+        }
+        showToast('Offline: Transaksi disimpan ke antrean & akan disinkronkan saat online.', 'info');
+        resetFormKeuangan();
+        return;
+      }
+      if (isPWA()) {
+        showLoading(editId ? 'Memperbarui...' : 'Menyimpan...');
+        callGasApi(editId ? 'editTransaksi' : 'tambahTransaksi', [p]).then(res => {
+          hideLoading();
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) { resetFormKeuangan(); refreshData(); }
+        }).catch(err => {
+          hideLoading();
+          showToast('Gagal menyimpan (PWA): ' + (err.message || err), 'error');
+        });
+        return;
+      }
       if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS untuk menyimpan transaksi.', 'info'); return; }
       showLoading(editId ? 'Memperbarui...' : 'Menyimpan...');
       if (editId) {
@@ -1734,6 +1754,25 @@
       const nomor = document.getElementById('srtNomor').value.trim();
       if (DB.surat.some(s => (s.nomor || '').toLowerCase() === nomor.toLowerCase())) { showToast('Nomor surat sudah terdaftar!', 'error'); return; }
       const d = { nomor, tanggal: document.getElementById('srtTanggal').value, jenis: document.getElementById('srtJenis').value, asalTujuan: document.getElementById('srtAsalTujuan').value.trim(), perihal: document.getElementById('srtPerihal').value.trim(), link: document.getElementById('srtLink').value.trim(), petugas: CURRENT_USER ? CURRENT_USER.nama : 'System' };
+      if (isPWA() && !navigator.onLine) {
+        if (typeof addToOfflineQueue === 'function') addToOfflineQueue('tambahSurat', [d]);
+        showToast('Offline: Arsip surat disimpan ke antrean & akan disinkronkan saat online.', 'info');
+        document.getElementById('formSurat').reset();
+        document.getElementById('srtTanggal').value = new Date().toISOString().split('T')[0];
+        return;
+      }
+      if (isPWA()) {
+        showLoading('Menyimpan surat...');
+        callGasApi('tambahSurat', [d]).then(res => {
+          hideLoading();
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) { document.getElementById('formSurat').reset(); document.getElementById('srtTanggal').value = new Date().toISOString().split('T')[0]; refreshData(); }
+        }).catch(err => {
+          hideLoading();
+          showToast('Gagal menyimpan surat (PWA): ' + (err.message || err), 'error');
+        });
+        return;
+      }
       if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS untuk menyimpan surat.', 'info'); return; }
       const kirim = p => { showLoading('Menyimpan surat...'); google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) { document.getElementById('formSurat').reset(); document.getElementById('srtTanggal').value = new Date().toISOString().split('T')[0]; refreshData(); } }).tambahSurat(p); };
       const fi = document.getElementById('srtFile');
