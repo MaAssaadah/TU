@@ -1,6 +1,6 @@
 (function () {
-  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycby60Iu6wsch_P2LFoA2ItNsUpGLBdcvYfLDU48pu7x8mykmDOv7rLMqKkSNjH0LOMZK/exec';
-  const GAS_API_KEY = 'KUNCI_RAHASIA';
+  const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzs9nnNa7VAzcdyXPOE371RxunrR94j6titFQOlEvIJeVJSutiuZlVg3aycI5J8KBrDNA/exec';
+  const GAS_API_KEY = 'GANTI_DENGAN_KUNCI_RAHASIA_ANDA';
 
   const DATA_KEY = 'simtu_data_cache_v4';
   const QUEUE_KEY = 'simtu_queue_v4';
