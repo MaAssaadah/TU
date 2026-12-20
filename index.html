@@ -518,7 +518,7 @@
           <!-- 3. MODUL TUNGGAKAN SPP & REKAP -->
           <section id="view-tunggakan" class="view-section hidden space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div><h2 class="text-xl font-bold text-slate-800">Tunggakan SPP & Seluruh Biaya</h2><p class="text-xs text-slate-500">Pantau status SPP bulanan, Tunggakan Tahun Lalu, dan rekap seluruh rincian biaya siswa</p></div>
+              <div><h2 class="text-xl font-bold text-slate-800">Tunggakan SPP & Seluruh Biaya</h2><p class="text-xs text-slate-500">Pantau status SPP bulanan, siswa pindahan, Tunggakan Tahun Lalu, dan rekap seluruh biaya</p></div>
               <div class="flex flex-wrap items-center gap-2">
                 <span id="badgeNominalSpp" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-primary-theme text-white">Tarif SPP: Rp 150.000</span>
                 <button type="button" onclick="exportRekapTunggakanCsv()" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5"><i class="bi bi-file-earmark-excel"></i> Export CSV</button>
@@ -544,7 +544,7 @@
 
             <div class="app-card p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div><h3 class="text-sm font-bold text-slate-800"><i class="bi bi-table text-primary-theme mr-1"></i> Rekap Seluruh Tunggakan Biaya Siswa</h3><p class="text-[11px] text-slate-500">Tunggakan Lalu + Pendaftaran, MPLS, Foto & Map (Kelas X), Seragam (L/P), SPP, & Kegiatan Dinamis</p></div>
+                <div><h3 class="text-sm font-bold text-slate-800"><i class="bi bi-table text-primary-theme mr-1"></i> Rekap Seluruh Tunggakan Biaya Siswa</h3><p class="text-[11px] text-slate-500">Tunggakan Lalu + Pendaftaran, MPLS, Foto & Map (Kelas X), Seragam (L/P), SPP (sesuai bulan masuk), & Kegiatan Dinamis</p></div>
                 <button type="button" onclick="cetakMassalSuratTunggakan()" class="px-3 py-1.5 rounded-xl text-xs font-semibold border border-primary-theme text-primary-theme hover:bg-slate-50 flex items-center gap-1.5"><i class="bi bi-files"></i> Cetak Massal (Per Filter)</button>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -610,7 +610,7 @@
 
           <!-- 5. MODUL DATA SISWA -->
           <section id="view-siswa" class="view-section hidden space-y-4">
-            <div><h2 class="text-xl font-bold text-slate-800">Modul Data Siswa</h2><p class="text-xs text-slate-500">Kelola data siswa, tunggakan lalu, import CSV, dan kenaikan kelas massal</p></div>
+            <div><h2 class="text-xl font-bold text-slate-800">Modul Data Siswa</h2><p class="text-xs text-slate-500">Kelola data siswa, mulai SPP pindahan, tunggakan lalu, import CSV, dan kenaikan kelas massal</p></div>
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div class="lg:col-span-4 app-card p-4">
                 <h3 id="titleFormSiswa" class="text-sm font-bold text-slate-800 mb-3">Tambah Siswa Baru</h3>
@@ -622,6 +622,7 @@
                   <div><label class="block font-semibold text-slate-600 mb-1">Jenis Kelamin</label><select id="sisJk" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="Laki-laki">Laki-laki</option><option value="Perempuan">Perempuan</option></select></div>
                   <div><label class="block font-semibold text-slate-600 mb-1">Nama Wali</label><input type="text" id="sisWali" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>
                   <div><label class="block font-semibold text-slate-600 mb-1">No. HP / WA Wali</label><input type="text" id="sisHp" placeholder="0812xxxxxxxx" class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>
+                  <div><label class="block font-semibold text-slate-600 mb-1">Mulai SPP (Opsional - Khusus Pindahan)</label><input type="month" id="sisMulaiSpp" class="w-full px-3 py-2 rounded-lg border border-slate-300"><p class="text-[10px] text-slate-400 mt-0.5">Kosongkan untuk siswa reguler (dihitung dari Juli)</p></div>
                   <div><label class="block font-semibold text-slate-600 mb-1">Tunggakan Tahun Lalu (Rp)</label><input type="number" id="sisTunggakanLalu" min="0" value="0" class="w-full px-3 py-2 rounded-lg border border-slate-300"><p class="text-[10px] text-slate-400 mt-0.5">Otomatis terisi saat Naik Kelas Massal</p></div>
                   <div><label class="block font-semibold text-slate-600 mb-1">Status</label><select id="sisStatus" class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="Aktif">Aktif</option><option value="Lulus">Lulus</option><option value="Pindah">Pindah</option></select></div>
                   <div class="flex gap-2">
@@ -879,6 +880,11 @@
     function isPWA() { return !isGAS() && typeof callGasApi === 'function' && typeof GAS_API_URL === 'string' && !GAS_API_URL.includes('GANTI_DENGAN'); }
     function formatRupiah(n) { return 'Rp ' + (Number(n) || 0).toLocaleString('id-ID'); }
     function formatNoWa(hp) { let n = String(hp || '').replace(/\D/g, ''); if (n.startsWith('0')) n = '62' + n.slice(1); return n; }
+    function formatBulanTahunShort(ym) {
+      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return '';
+      const [y, m] = ym.split('-');
+      return `${(BULAN_INDO[m] || m).slice(0, 3)} ${y}`;
+    }
     function showLoading(t = 'Memproses...') {
       const lt = document.getElementById('loadingText');
       const lo = document.getElementById('loadingOverlay');
@@ -1409,8 +1415,14 @@
       const box = document.getElementById('trxSiswaPreview');
       if (!box) return;
       const s = DB.siswa.find(x => x.nisn === n);
-      if (s) { box.textContent = `✓ ${s.nama} — ${s.kelas} (${s.jk})`; box.classList.remove('hidden'); }
-      else { box.textContent = ''; box.classList.add('hidden'); }
+      if (s) {
+        const infoPindahan = s.mulaiSpp ? ` • Mulai SPP: ${formatBulanTahunShort(s.mulaiSpp)}` : '';
+        box.textContent = `✓ ${s.nama} — ${s.kelas} (${s.jk})${infoPindahan}`;
+        box.classList.remove('hidden');
+      } else {
+        box.textContent = '';
+        box.classList.add('hidden');
+      }
     }
 
     function handleKategoriAutoFill() {
@@ -1799,7 +1811,33 @@
       const tahunAwalTA = bulanDipilih >= 7 ? tahunDipilihNum : tahunDipilihNum - 1;
       const tahunAkhirTA = tahunAwalTA + 1;
       const labelTA = `${tahunAwalTA}/${tahunAkhirTA}`;
-      const jumlahBulanSpp = bulanDipilih >= 7 ? (bulanDipilih - 6) : (bulanDipilih + 6);
+
+      // Default siswa reguler: mulai Juli awal TA
+      let mulaiTahun = tahunAwalTA;
+      let mulaiBulan = 7;
+      let jumlahBulanSpp = bulanDipilih >= 7 ? (bulanDipilih - 6) : (bulanDipilih + 6);
+      let labelSpp = `SPP TA ${labelTA} (${jumlahBulanSpp} Bln s.d. ${BULAN_INDO[String(bulanDipilih).padStart(2, '0')]} ${tahunDipilih})`;
+
+      // Jika siswa pindahan punya Mulai_SPP (format YYYY-MM)
+      if (s && s.mulaiSpp && /^\d{4}-\d{2}$/.test(s.mulaiSpp)) {
+        const [mThn, mBln] = s.mulaiSpp.split('-').map(Number);
+        const startTA = tahunAwalTA * 12 + 7;
+        const endDipilih = tahunDipilihNum * 12 + bulanDipilih;
+        const startSiswa = mThn * 12 + mBln;
+
+        if (startSiswa > endDipilih) {
+          jumlahBulanSpp = 0;
+          labelSpp = `SPP TA ${labelTA} (Mulai ${(BULAN_INDO[String(mBln).padStart(2, '0')] || mBln).slice(0,3)} ${mThn})`;
+        } else if (startSiswa > startTA) {
+          jumlahBulanSpp = (endDipilih - startSiswa) + 1;
+          mulaiTahun = mThn;
+          mulaiBulan = mBln;
+          const lblMulai = `${(BULAN_INDO[String(mBln).padStart(2, '0')] || mBln).slice(0,3)} ${mThn}`;
+          const lblAkhir = `${(BULAN_INDO[String(bulanDipilih).padStart(2, '0')] || bulanDipilih).slice(0,3)} ${tahunDipilih}`;
+          labelSpp = `SPP (${jumlahBulanSpp} Bln: ${lblMulai} s.d. ${lblAkhir})`;
+        }
+      }
+
       const totalTagihanSpp = tarifSpp * jumlahBulanSpp;
 
       const items = [];
@@ -1818,7 +1856,9 @@
         );
       }
 
-      items.push({ label: `SPP TA ${labelTA} (${jumlahBulanSpp} Bln s.d. ${BULAN_INDO[String(bulanDipilih).padStart(2, '0')]} ${tahunDipilih})`, kw: 'spp', tagihan: totalTagihanSpp, isSpp: true });
+      if (totalTagihanSpp > 0) {
+        items.push({ label: labelSpp, kw: 'spp', tagihan: totalTagihanSpp, isSpp: true });
+      }
 
       KEGIATAN_LIST.forEach(kg => {
         if (!kg.nama) return;
@@ -1846,7 +1886,7 @@
               return cocokGanjil || cocokGenap;
             }
             const tgl = String(t.tanggal || '');
-            return tgl >= `${tahunAwalTA}-07-01` && tgl <= `${tahunAkhirTA}-06-30`;
+            return tgl >= `${mulaiTahun}-${String(mulaiBulan).padStart(2, '0')}-01` && tgl <= `${tahunAkhirTA}-06-30`;
           }
           return true;
         }).reduce((a, c) => a + (Number(c.nominal) || 0), 0);
@@ -1859,20 +1899,25 @@
 
     function renderTunggakan() {
       const b = document.getElementById('sppBulan')?.value || '01', th = document.getElementById('sppTahun')?.value || new Date().getFullYear(), nb = BULAN_INDO[b];
+      const filterYm = `${th}-${b}`;
       const q = (document.getElementById('sppCari')?.value || '').toLowerCase();
       const aktif = DB.siswa.filter(s => (s.status || '').toLowerCase() === 'aktif' && (!q || s.nama.toLowerCase().includes(q) || s.kelas.toLowerCase().includes(q)));
       const tbody = document.getElementById('tbodyTunggakan');
       if (!tbody) return;
       if (!aktif.length) { tbody.innerHTML = '<tr><td colspan="5" class="text-center text-slate-400 py-4">Tidak ada siswa aktif</td></tr>'; renderRekapSemuaTunggakan(); return; }
       tbody.innerHTML = aktif.map(s => {
-        const lunas = DB.keuangan.some(t => t.jenis === 'Pemasukan' && t.nisn === s.nisn && (t.kategori.toLowerCase().includes('spp') || t.keterangan.toLowerCase().includes('spp')) && t.keterangan.toLowerCase().includes(nb.toLowerCase()) && t.keterangan.includes(String(th)));
+        const belumMasuk = s.mulaiSpp && /^\d{4}-\d{2}$/.test(s.mulaiSpp) && filterYm < s.mulaiSpp;
+        const lunas = !belumMasuk && DB.keuangan.some(t => t.jenis === 'Pemasukan' && t.nisn === s.nisn && (t.kategori.toLowerCase().includes('spp') || t.keterangan.toLowerCase().includes('spp')) && t.keterangan.toLowerCase().includes(nb.toLowerCase()) && t.keterangan.includes(String(th)));
+        const badgeHtml = belumMasuk
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600">Belum Masuk (${formatBulanTahunShort(s.mulaiSpp)})</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${lunas ? 'Lunas' : 'Belum Bayar'}</span>`;
         return `<tr class="hover:bg-slate-50">
           <td class="py-2 px-2">${s.nisn}</td><td class="py-2 px-2 font-semibold">${s.nama}</td><td class="py-2 px-2">${s.kelas}</td>
-          <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${lunas ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${lunas ? 'Lunas' : 'Belum Bayar'}</span></td>
+          <td class="py-2 px-2">${badgeHtml}</td>
           <td class="py-2 px-2 text-center whitespace-nowrap space-x-1">
             <button type="button" onclick="cetakSuratRincianSiswa('${s.nisn}')" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 font-medium" title="Cetak Seluruh Tunggakan"><i class="bi bi-file-earmark-text"></i> Rincian</button>
-            ${!lunas ? `<button type="button" onclick="cetakSuratTunggakan('${s.nisn}','${nb}','${th}')" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100" title="Surat SPP"><i class="bi bi-printer"></i></button>` : ''}
-            ${!lunas && s.hp ? `<button type="button" onclick="kirimWaTagihan('${s.nisn}','${nb}','${th}')" class="px-2 py-1 rounded bg-emerald-600 text-white"><i class="bi bi-whatsapp"></i></button>` : ''}
+            ${!belumMasuk && !lunas ? `<button type="button" onclick="cetakSuratTunggakan('${s.nisn}','${nb}','${th}')" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100" title="Surat SPP"><i class="bi bi-printer"></i></button>` : ''}
+            ${!belumMasuk && !lunas && s.hp ? `<button type="button" onclick="kirimWaTagihan('${s.nisn}','${nb}','${th}')" class="px-2 py-1 rounded bg-emerald-600 text-white"><i class="bi bi-whatsapp"></i></button>` : ''}
           </td>
         </tr>`;
       }).join('');
@@ -1888,7 +1933,7 @@
         .map(s => ({ s, h: hitungRincianSiswa(s.nisn) })).filter(x => fs === 'belum' ? x.h.totalSisa > 0 : (fs === 'lunas' ? x.h.totalSisa === 0 : true));
       if (!rows.length) { tb.innerHTML = '<tr><td colspan="6" class="text-center text-slate-400 py-4">Tidak ada data</td></tr>'; return; }
       tb.innerHTML = rows.map(({ s, h }) => `<tr class="hover:bg-slate-50">
-        <td class="py-2 px-2"><div class="font-semibold">${s.nama}</div><div class="text-[10px] text-slate-400">${s.nisn}</div></td>
+        <td class="py-2 px-2"><div class="font-semibold">${s.nama}</div><div class="text-[10px] text-slate-400">${s.nisn}${s.mulaiSpp ? ` • Mulai ${formatBulanTahunShort(s.mulaiSpp)}` : ''}</div></td>
         <td class="py-2 px-2">${s.kelas}</td><td class="py-2 px-2 text-right">${formatRupiah(h.totalTagihan)}</td>
         <td class="py-2 px-2 text-right text-emerald-600">${formatRupiah(h.totalBayar)}</td>
         <td class="py-2 px-2 text-right font-bold ${h.totalSisa > 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatRupiah(h.totalSisa)}</td>
@@ -1990,7 +2035,11 @@
       tb.innerHTML = rows.map(s => `<tr class="hover:bg-slate-50">
         <td class="py-2 px-2">${s.nisn}</td><td class="py-2 px-2 font-semibold">${s.nama}</td><td class="py-2 px-2">${s.kelas}</td>
         <td class="py-2 px-2"><div>${s.wali || '-'}</div><div class="text-[10px] text-slate-400">${s.hp || '-'}</div></td>
-        <td class="py-2 px-2"><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${s.status}</span>${s.tunggakanLalu > 0 ? `<div class="text-[10px] text-rose-600 font-semibold mt-0.5">Lalu: ${formatRupiah(s.tunggakanLalu)}</div>` : ''}</td>
+        <td class="py-2 px-2">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${s.status === 'Aktif' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}">${s.status}</span>
+          ${s.mulaiSpp ? `<div class="text-[10px] text-sky-700 font-medium mt-0.5">SPP: ${formatBulanTahunShort(s.mulaiSpp)}</div>` : ''}
+          ${s.tunggakanLalu > 0 ? `<div class="text-[10px] text-rose-600 font-semibold mt-0.5">Lalu: ${formatRupiah(s.tunggakanLalu)}</div>` : ''}
+        </td>
         <td class="py-2 px-2 text-center"><button type="button" onclick="editSiswa('${s.nisn}')" class="px-2 py-1 rounded border border-slate-300 text-primary-theme"><i class="bi bi-pencil"></i></button></td>
       </tr>`).join('');
     }
@@ -2002,13 +2051,14 @@
       document.getElementById('sisNama').value = s.nama; document.getElementById('sisKelas').value = s.kelas;
       document.getElementById('sisJk').value = s.jk; document.getElementById('sisWali').value = s.wali;
       document.getElementById('sisHp').value = s.hp;
+      document.getElementById('sisMulaiSpp').value = s.mulaiSpp || '';
       document.getElementById('sisTunggakanLalu').value = Number(s.tunggakanLalu) || 0;
       document.getElementById('sisStatus').value = s.status;
     }
-    function resetFormSiswa() { document.getElementById('formSiswa')?.reset(); document.getElementById('titleFormSiswa').textContent = 'Tambah Siswa Baru'; document.getElementById('sisIsEdit').value = 'false'; document.getElementById('sisNisn').readOnly = false; document.getElementById('sisTunggakanLalu').value = 0; }
+    function resetFormSiswa() { document.getElementById('formSiswa')?.reset(); document.getElementById('titleFormSiswa').textContent = 'Tambah Siswa Baru'; document.getElementById('sisIsEdit').value = 'false'; document.getElementById('sisNisn').readOnly = false; document.getElementById('sisMulaiSpp').value = ''; document.getElementById('sisTunggakanLalu').value = 0; }
     function handleSimpanSiswa(e) {
       e.preventDefault();
-      const p = { isEdit: document.getElementById('sisIsEdit').value === 'true', nisn: document.getElementById('sisNisn').value.trim(), nama: document.getElementById('sisNama').value.trim(), kelas: document.getElementById('sisKelas').value.trim(), jk: document.getElementById('sisJk').value, wali: document.getElementById('sisWali').value.trim(), hp: document.getElementById('sisHp').value.trim(), tunggakanLalu: Number(document.getElementById('sisTunggakanLalu').value) || 0, status: document.getElementById('sisStatus').value };
+      const p = { isEdit: document.getElementById('sisIsEdit').value === 'true', nisn: document.getElementById('sisNisn').value.trim(), nama: document.getElementById('sisNama').value.trim(), kelas: document.getElementById('sisKelas').value.trim(), jk: document.getElementById('sisJk').value, wali: document.getElementById('sisWali').value.trim(), hp: document.getElementById('sisHp').value.trim(), mulaiSpp: document.getElementById('sisMulaiSpp').value.trim(), tunggakanLalu: Number(document.getElementById('sisTunggakanLalu').value) || 0, status: document.getElementById('sisStatus').value };
       if (isPWA()) {
         showLoading('Menyimpan siswa...');
         callGasApi('simpanSiswa', [p]).then(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) { resetFormSiswa(); refreshData(); } }).catch(err => { hideLoading(); showToast('Gagal menyimpan siswa: ' + (err.message || err), 'error'); });
@@ -2033,7 +2083,7 @@
         const lines = e.target.result.split(/\r?\n/).filter(Boolean), rows = [];
         for (let i = 1; i < lines.length; i++) {
           const c = lines[i].split(',').map(x => x.replace(/^"|"$/g, '').trim());
-          if (c[0]) rows.push({ nisn: c[0], nama: c[1], kelas: c[2], jk: c[3]||'Laki-laki', wali: c[4]||'', hp: c[5]||'', status: c[6]||'Aktif', tunggakanLalu: Number(c[7]) || 0 });
+          if (c[0]) rows.push({ nisn: c[0], nama: c[1], kelas: c[2], jk: c[3]||'Laki-laki', wali: c[4]||'', hp: c[5]||'', status: c[6]||'Aktif', tunggakanLalu: Number(c[7]) || 0, mulaiSpp: c[8] || '' });
         }
         const petugas = CURRENT_USER ? CURRENT_USER.nama : 'Admin';
         if (isPWA()) {
