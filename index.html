@@ -1679,16 +1679,32 @@
 
       const trx = DB.keuangan.filter(t => t.jenis === 'Pemasukan' && t.nisn === nisn);
       let tt = 0, tb = 0;
+
+      // Daftar bulan spesifik milik Tahun Ajaran aktif agar SPP tahun lalu tidak ikut terbaca
+      const bulanGanjil = ['juli', 'agustus', 'september', 'oktober', 'november', 'desember'];
+      const bulanGenap = ['januari', 'februari', 'maret', 'april', 'mei', 'juni'];
+
       const rincian = items.map(it => {
         const b = trx.filter(t => {
           const cocokKw = (t.kategori || '').toLowerCase().includes(it.kw) || (t.keterangan || '').toLowerCase().includes(it.kw);
           if (!cocokKw) return false;
           if (it.isSpp) {
-            const ket = String(t.keterangan || '');
+            const ket = String(t.keterangan || '').toLowerCase();
             const tgl = String(t.tanggal || '');
             const tglStart = `${tahunAwalTA}-07-01`;
             const tglEnd = `${tahunAkhirTA}-06-30`;
-            return ket.includes(String(tahunAwalTA)) || ket.includes(String(tahunAkhirTA)) || (tgl >= tglStart && tgl <= tglEnd);
+
+            // 1. Jika keterangan eksplisit menyebut bulan + tahunAwalTA (Juli-Desember) atau tahunAkhirTA (Januari-Juni)
+            const cocokGanjil = ket.includes(String(tahunAwalTA)) && bulanGanjil.some(bln => ket.includes(bln));
+            const cocokGenap = ket.includes(String(tahunAkhirTA)) && bulanGenap.some(bln => ket.includes(bln));
+            if (cocokGanjil || cocokGenap) return true;
+
+            // 2. Fallback ketat berdasarkan tanggal transaksi HANYA jika tidak menyebut tahun/bulan TA lain
+            const sebutTahunLain = (ket.includes(String(tahunAwalTA)) && bulanGenap.some(bln => ket.includes(bln))) ||
+                                   (ket.includes(String(tahunAkhirTA)) && bulanGanjil.some(bln => ket.includes(bln)));
+            if (!sebutTahunLain && tgl >= tglStart && tgl <= tglEnd) return true;
+
+            return false;
           }
           return true;
         }).reduce((a, c) => a + (Number(c.nominal) || 0), 0);
