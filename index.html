@@ -1359,6 +1359,70 @@
       dl.innerHTML = allKategori.map(k => `<option value="${k}">`).join('');
     }
 
+    function renderDashboard() {
+      let totalMasuk = 0, totalKeluar = 0;
+      DB.keuangan.forEach(t => {
+        const nom = Number(t.nominal) || 0;
+        if (t.jenis === 'Pemasukan') totalMasuk += nom;
+        else totalKeluar += nom;
+      });
+      const saldo = totalMasuk - totalKeluar;
+
+      const elMasuk = document.getElementById('statPemasukan');
+      const elKeluar = document.getElementById('statPengeluaran');
+      const elSaldo = document.getElementById('statSaldo');
+      const elSiswa = document.getElementById('statSiswa');
+      const elSurat = document.getElementById('statSurat');
+
+      if (elMasuk) elMasuk.textContent = formatRupiah(totalMasuk);
+      if (elKeluar) elKeluar.textContent = formatRupiah(totalKeluar);
+      if (elSaldo) elSaldo.textContent = formatRupiah(saldo);
+
+      if (elSiswa) {
+        const aktifCount = DB.siswa.filter(s => (s.status || '').toLowerCase() === 'aktif').length;
+        elSiswa.textContent = aktifCount;
+      }
+
+      if (elSurat) {
+        const srtMasuk = DB.surat.filter(s => s.jenis === 'Surat Masuk').length;
+        const srtKeluar = DB.surat.filter(s => s.jenis === 'Surat Keluar').length;
+        elSurat.textContent = `${srtMasuk} / ${srtKeluar}`;
+      }
+
+      const recentTrx = document.getElementById('dashRecentTrx');
+      if (recentTrx) {
+        const list = DB.keuangan.slice(0, 5);
+        recentTrx.innerHTML = list.length
+          ? list.map(t => {
+              const m = t.jenis === 'Pemasukan';
+              return `<div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+                <div class="min-w-0 pr-2">
+                  <div class="font-semibold text-slate-700 truncate">${t.kategori} - ${t.keterangan}</div>
+                  <div class="text-[10px] text-slate-400">${t.tanggal} • ${t.id}</div>
+                </div>
+                <div class="font-bold whitespace-nowrap ${m ? 'text-emerald-600' : 'text-rose-600'}">${m ? '+' : '-'}${formatRupiah(t.nominal)}</div>
+              </div>`;
+            }).join('')
+          : '<p class="text-slate-400 py-4 text-center">Belum ada transaksi</p>';
+      }
+
+      const recentSurat = document.getElementById('dashRecentSurat');
+      if (recentSurat) {
+        const list = DB.surat.slice(0, 5);
+        recentSurat.innerHTML = list.length
+          ? list.map(s => `<div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
+              <div class="min-w-0 pr-2">
+                <div class="font-semibold text-slate-700 truncate">${s.perihal}</div>
+                <div class="text-[10px] text-slate-400">${s.nomor} • ${s.tanggal}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold whitespace-nowrap ${s.jenis === 'Surat Masuk' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}">${s.jenis === 'Surat Masuk' ? 'Masuk' : 'Keluar'}</span>
+            </div>`).join('')
+          : '<p class="text-slate-400 py-4 text-center">Belum ada arsip surat</p>';
+      }
+
+      renderDashChart();
+    }
+
     function renderDashChart() {
       const box = document.getElementById('dashChartContainer');
       if (!box) return;
