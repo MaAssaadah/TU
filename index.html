@@ -403,23 +403,23 @@
                 <h2 class="text-xl font-bold text-slate-800">Modul Keuangan</h2>
                 <p class="text-xs text-slate-500">Catat pemasukan, pengeluaran, auto-fill seragam L/P, SPP multi-bulan & keranjang multi-item</p>
               </div>
-              <div class="flex flex-wrap gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-1.5 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-xs">
+                  <i class="bi bi-layout-wtf text-slate-500"></i>
+                  <span class="text-slate-600 font-medium hidden sm:inline">Posisi Input:</span>
+                  <select id="keuInputLayout" onchange="setKeuInputLayout(this.value)" class="bg-transparent font-semibold text-slate-700 focus:outline-none cursor-pointer">
+                    <option value="side">Samping</option>
+                    <option value="top">Atas</option>
+                    <option value="bottom">Bawah</option>
+                  </select>
+                </div>
                 <button type="button" onclick="exportKeuanganCsv()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 flex items-center gap-1.5"><i class="bi bi-file-earmark-excel"></i> Export CSV</button>
                 <button type="button" onclick="cetakLaporanKeuangan()" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 text-white hover:bg-slate-900 flex items-center gap-1.5"><i class="bi bi-printer"></i> Cetak Laporan (A4)</button>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div class="lg:col-span-4 app-card p-4 space-y-3">
-                <div class="flex items-center justify-between">
-                  <h3 id="titleFormKeuangan" class="text-sm font-bold text-slate-800">Tambah Transaksi</h3>
-                  <button type="button" id="btnBatalEditTrx" onclick="resetFormKeuangan()" class="hidden px-2 py-1 text-[11px] rounded border border-slate-300">Batal Edit</button>
-                </div>
-                <form id="formKeuangan" onsubmit="handleTambahTransaksi(event)" class="space-y-3 text-xs">
-                  <input type="hidden" id="trxEditId" value="">
-                  <div><label class="block font-semibold text-slate-600 mb-1">Tanggal</label><input type="date" id="trxTanggal" required class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>
-                  <div><label class="block font-semibold text-slate-600 mb-1">Jenis Transaksi</label><select id="trxJenis" required class="w-full px-3 py-2 rounded-lg border border-slate-300"><option value="Pemasukan">Pemasukan</option><option value="Pengeluaran">Pengeluaran</option></select></div>
-                  <div><label class="block font-semibold text-slate-600 mb-1">NISN Terkait (Opsional)</label><input type="text" id="trxNisn" list="siswaDatalist" placeholder="Cari NISN atau Nama Siswa" oninput="previewSiswaTerpilih(); handleKategoriAutoFill();" class="w-full px-3 py-2 rounded-lg border border-slate-300"><datalist id="siswaDatalist"></datalist><div id="trxSiswaPreview" class="text-[11px] text-primary-theme font-semibold mt-1 hidden"></div></div>
+            <div id="keuLayoutGrid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div id="keuFormCard" class="lg:col-span-4 app-card p-4 space-y-3">
                   <div><label class="block font-semibold text-slate-600 mb-1">Kategori (Auto-Fill Tarif)</label><input type="text" id="trxKategori" list="kategoriList" placeholder="Contoh: SPP, Tunggakan Lalu, Seragam" oninput="handleKategoriAutoFill()" required class="w-full px-3 py-2 rounded-lg border border-slate-300"><datalist id="kategoriList"></datalist></div>
                   <div id="sppMultiBulanBox" class="hidden p-2.5 rounded-lg bg-emerald-50 border border-emerald-200"><div class="text-[11px] font-semibold text-emerald-800 mb-1.5">Pilih Bulan SPP (Multi-Bulan):</div><div id="sppMultiBulanChecks" class="grid grid-cols-4 gap-1 text-[11px]"></div></div>
                   <div><label class="block font-semibold text-slate-600 mb-1">Keterangan</label><textarea id="trxKeterangan" rows="2" required placeholder="Contoh: SPP Bulan Desember 2026" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea></div>
@@ -465,7 +465,7 @@
                 </div>
               </div>
 
-              <div class="lg:col-span-8 app-card p-4 space-y-3">
+              <div id="keuTableCard" class="lg:col-span-8 app-card p-4 space-y-3">
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
                   <input type="text" id="filterKeuCari" oninput="renderKeuangan()" placeholder="Cari ID, keterangan..." class="px-3 py-2 rounded-lg border border-slate-300">
                   <select id="filterKeuJenis" onchange="renderKeuangan()" class="px-2.5 py-2 rounded-lg border border-slate-300"><option value="">Semua Jenis</option><option value="Pemasukan">Pemasukan</option><option value="Pengeluaran">Pengeluaran</option></select>
@@ -1037,6 +1037,31 @@
       applyNavLayout(next);
       try { localStorage.setItem('simtu_nav_layout', next); } catch (e) {}
     }
+
+    function setKeuInputLayout(mode) {
+      const layout = ['side', 'top', 'bottom'].includes(mode) ? mode : 'side';
+      const formCard = document.getElementById('keuFormCard');
+      const tableCard = document.getElementById('keuTableCard');
+      const sel = document.getElementById('keuInputLayout');
+      if (sel) sel.value = layout;
+      if (!formCard || !tableCard) return;
+
+      formCard.classList.remove('lg:col-span-4', 'lg:col-span-12', 'order-1', 'order-2');
+      tableCard.classList.remove('lg:col-span-8', 'lg:col-span-12', 'order-1', 'order-2');
+
+      if (layout === 'top') {
+        formCard.classList.add('lg:col-span-12', 'order-1');
+        tableCard.classList.add('lg:col-span-12', 'order-2');
+      } else if (layout === 'bottom') {
+        formCard.classList.add('lg:col-span-12', 'order-2');
+        tableCard.classList.add('lg:col-span-12', 'order-1');
+      } else {
+        formCard.classList.add('lg:col-span-4', 'order-1');
+        tableCard.classList.add('lg:col-span-8', 'order-2');
+      }
+      try { localStorage.setItem('simtu_keu_input_layout', layout); } catch (e) {}
+    }
+
     function toggleSidebar(e) {
       if (e) e.stopPropagation();
       if (window.innerWidth < 1024) {
@@ -2062,14 +2087,16 @@
       const trs = rows.map((t, i) => {
         const m = t.jenis === 'Pemasukan' ? t.nominal : 0, k = t.jenis === 'Pengeluaran' ? t.nominal : 0;
         tm += m; tk += k;
-        return `<tr><td style="text-align:center;">${i+1}</td><td>${t.tanggal}</td><td>${t.id}</td><td>${t.kategori} - ${t.keterangan}</td><td style="text-align:right;">${m ? formatRupiah(m) : '-'}</td><td style="text-align:right;">${k ? formatRupiah(k) : '-'}</td></tr>`;
+        const s = (t.nisn && t.nisn !== '-') ? DB.siswa.find(x => x.nisn === t.nisn) : null;
+        const diterimaDari = s ? `${s.nama} (${s.kelas})` : (t.nisn && t.nisn !== '-' ? t.nisn : '-');
+        return `<tr><td style="text-align:center;">${i+1}</td><td>${t.tanggal}</td><td>${t.id}</td><td>${diterimaDari}</td><td>${t.kategori} - ${t.keterangan}</td><td style="text-align:right;">${m ? formatRupiah(m) : '-'}</td><td style="text-align:right;">${k ? formatRupiah(k) : '-'}</td></tr>`;
       }).join('');
       const logo = normalizeLogoUrl(APP_SETTINGS.schoolLogo);
       document.getElementById('printLaporanArea').innerHTML = `
         <div class="kop-surat-flex">${logo ? `<img src="${logo}" class="kop-logo">` : '<div class="kop-spacer"></div>'}<div class="kop-text"><h3 style="margin:0;font-weight:700;color:var(--primary-color);">${APP_SETTINGS.schoolName}</h3><p style="margin:2px 0 0;font-size:12px;">${APP_SETTINGS.schoolAddress}</p><p style="margin:2px 0 0;font-size:12px;">${APP_SETTINGS.schoolPhone}</p></div><div class="kop-spacer"></div></div>
         <h4 style="text-align:center;margin-bottom:12px;font-weight:700;color:var(--primary-color);">LAPORAN KEUANGAN</h4>
-        <table class="print-table"><thead><tr><th class="print-accent-th">No</th><th class="print-accent-th">Tanggal</th><th class="print-accent-th">ID</th><th class="print-accent-th">Keterangan</th><th class="print-accent-th" style="text-align:right;">Pemasukan</th><th class="print-accent-th" style="text-align:right;">Pengeluaran</th></tr></thead>
-        <tbody>${trs || '<tr><td colspan="6" style="text-align:center;">Tidak ada data</td></tr>'}<tr style="font-weight:bold;"><td colspan="4" style="text-align:right;">TOTAL</td><td style="text-align:right;">${formatRupiah(tm)}</td><td style="text-align:right;">${formatRupiah(tk)}</td></tr><tr class="print-accent-saldo" style="font-weight:bold;"><td colspan="4" style="text-align:right;">SALDO AKHIR</td><td colspan="2" style="text-align:right;">${formatRupiah(tm-tk)}</td></tr></tbody></table>
+        <table class="print-table"><thead><tr><th class="print-accent-th">No</th><th class="print-accent-th">Tanggal</th><th class="print-accent-th">ID</th><th class="print-accent-th">Diterima Dari</th><th class="print-accent-th">Keterangan</th><th class="print-accent-th" style="text-align:right;">Pemasukan</th><th class="print-accent-th" style="text-align:right;">Pengeluaran</th></tr></thead>
+        <tbody>${trs || '<tr><td colspan="7" style="text-align:center;">Tidak ada data</td></tr>'}<tr style="font-weight:bold;"><td colspan="5" style="text-align:right;">TOTAL</td><td style="text-align:right;">${formatRupiah(tm)}</td><td style="text-align:right;">${formatRupiah(tk)}</td></tr><tr class="print-accent-saldo" style="font-weight:bold;"><td colspan="5" style="text-align:right;">SALDO AKHIR</td><td colspan="2" style="text-align:right;">${formatRupiah(tm-tk)}</td></tr></tbody></table>
         <div style="display:flex;justify-content:space-between;margin-top:32px;font-size:13px;">
           <div style="text-align:center;width:230px;"><p style="margin-bottom:55px;">Mengetahui,<br>Kepala Sekolah</p><p style="font-weight:bold;text-decoration:underline;margin:0;color:#000000;">${APP_SETTINGS.headmaster}</p><p style="margin:0;font-size:12px;color:#000000;">${APP_SETTINGS.headmasterNip}</p></div>
           <div style="text-align:center;width:230px;"><p style="margin-bottom:55px;">${APP_SETTINGS.city}, ${new Date().toISOString().split('T')[0]}<br>Bendahara Sekolah</p><p style="font-weight:bold;text-decoration:underline;margin:0;color:#000000;">${CURRENT_USER ? CURRENT_USER.nama : ''}</p></div>
@@ -2142,6 +2169,8 @@
       try {
         const savedLayout = localStorage.getItem('simtu_nav_layout');
         if (savedLayout) APP_SETTINGS.navLayout = savedLayout;
+        const savedKeuLayout = localStorage.getItem('simtu_keu_input_layout');
+        if (savedKeuLayout) setKeuInputLayout(savedKeuLayout);
         const savedTheme = localStorage.getItem('simtu_quick_theme');
         if (savedTheme) {
           const p = THEME_PRESETS.find(t => t.id === savedTheme);
