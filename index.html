@@ -1265,6 +1265,18 @@
         primaryColor: APP_SETTINGS.primaryColor, accentColor: APP_SETTINGS.accentColor,
         sidebarColor: APP_SETTINGS.sidebarColor, sidebarTextColor: APP_SETTINGS.sidebarTextColor, bgColor: APP_SETTINGS.bgColor
       };
+      if (isPWA()) {
+        showLoading('Menyimpan pengaturan...');
+        callGasApi('saveSettings', [ns]).then(res => {
+          hideLoading();
+          if (res.success) { APP_SETTINGS = Object.assign({}, APP_SETTINGS, res.settings); applySettingsToUI(APP_SETTINGS); showToast(res.message, 'success'); }
+          else showToast(res.message, 'error');
+        }).catch(err => {
+          hideLoading();
+          showToast('Gagal menyimpan pengaturan: ' + (err.message || err), 'error');
+        });
+        return;
+      }
       if (!isGAS()) { APP_SETTINGS = Object.assign({}, APP_SETTINGS, ns); applySettingsToUI(APP_SETTINGS); showToast('Mode Preview: Pengaturan disimpan lokal.', 'success'); return; }
       showLoading('Menyimpan pengaturan...');
       google.script.run.withSuccessHandler(res => {
@@ -1608,12 +1620,25 @@
 
     function hapusTransaksiUI(id) {
       bukaConfirmModal(`Yakin ingin menghapus transaksi ${id}?`, () => {
+        const petugas = CURRENT_USER ? CURRENT_USER.nama : 'Petugas';
+        if (isPWA()) {
+          showLoading('Menghapus...');
+          callGasApi('hapusTransaksi', [id, petugas]).then(res => {
+            hideLoading();
+            showToast(res.message, res.success ? 'success' : 'error');
+            if (res.success) refreshData();
+          }).catch(err => {
+            hideLoading();
+            showToast('Gagal menghapus: ' + (err.message || err), 'error');
+          });
+          return;
+        }
         if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS.', 'info'); return; }
         showLoading('Menghapus...');
         google.script.run
           .withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) refreshData(); })
           .withFailureHandler(err => { hideLoading(); showToast('Gagal menghapus: ' + (err.message || err), 'error'); })
-          .hapusTransaksi(id, CURRENT_USER ? CURRENT_USER.nama : 'Petugas');
+          .hapusTransaksi(id, petugas);
       });
     }
 
@@ -1805,6 +1830,18 @@
     function handleSimpanSiswa(e) {
       e.preventDefault();
       const p = { isEdit: document.getElementById('sisIsEdit').value === 'true', nisn: document.getElementById('sisNisn').value.trim(), nama: document.getElementById('sisNama').value.trim(), kelas: document.getElementById('sisKelas').value.trim(), jk: document.getElementById('sisJk').value, wali: document.getElementById('sisWali').value.trim(), hp: document.getElementById('sisHp').value.trim(), status: document.getElementById('sisStatus').value };
+      if (isPWA()) {
+        showLoading('Menyimpan siswa...');
+        callGasApi('simpanSiswa', [p]).then(res => {
+          hideLoading();
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) { resetFormSiswa(); refreshData(); }
+        }).catch(err => {
+          hideLoading();
+          showToast('Gagal menyimpan siswa: ' + (err.message || err), 'error');
+        });
+        return;
+      }
       if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS.', 'info'); return; }
       showLoading('Menyimpan siswa...');
       google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) { resetFormSiswa(); refreshData(); } }).simpanSiswa(p);
@@ -1826,11 +1863,96 @@
           const c = lines[i].split(',').map(x => x.replace(/^"|"$/g, '').trim());
           if (c[0]) rows.push({ nisn: c[0], nama: c[1], kelas: c[2], jk: c[3]||'Laki-laki', wali: c[4]||'', hp: c[5]||'', status: c[6]||'Aktif' });
         }
+        const petugas = CURRENT_USER ? CURRENT_USER.nama : 'Admin';
+        if (isPWA()) {
+          showLoading('Mengimpor CSV...');
+          callGasApi('importSiswaMassal', [rows, petugas]).then(res => {
+            hideLoading();
+            showToast(res.message, res.success ? 'success' : 'error');
+            if (res.success) refreshData();
+          }).catch(err => {
+            hideLoading();
+            showToast('Gagal impor CSV: ' + (err.message || err), 'error');
+          });
+          return;
+        }
         if (!isGAS()) { showToast(`${rows.length} siswa terbaca (Mode Preview).`, 'info'); return; }
         showLoading('Mengimpor CSV...');
-        google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) refreshData(); }).importSiswaMassal(rows, CURRENT_USER ? CURRENT_USER.nama : 'Admin');
+        google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) refreshData(); }).importSiswaMassal(rows, petugas);
       };
       r.readAsText(f);
+    }
+    function handleNaikKelasMassal() {
+      const a = document.getElementById('nkAsal').value.trim(), t = document.getElementById('nkTujuan').value.trim(), st = document.getElementById('nkStatus').value;
+      if (!a) { showToast('Isi kelas asal.', 'error'); return; }
+      bukaConfirmModal(`Pindahkan siswa aktif dari "${a}" ke "${t || st}"?`, () => {
+        const petugas = CURRENT_USER ? CURRENT_USER.nama : 'Admin';
+        if (isPWA()) {
+          showLoading('Memproses...');
+          callGasApi('naikKelasMassal', [a, t, st, petugas]).then(res => {
+            hideLoading();
+            showToast(res.message, res.success ? 'success' : 'error');
+            if (res.success) refreshData();
+          }).catch(err => {
+            hideLoading();
+            showToast('Gagal proses: ' + (err.message || err), 'error');
+          });
+          return;
+        }
+        if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS.', 'info'); return; }
+        showLoading('Memproses...');
+        google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) refreshData(); }).naikKelasMassal(a, t, st, petugas);
+      });
+    }
+
+    function muatUsersList() {
+      const renderUsers = res => {
+        const tb = document.getElementById('tbodyUsersList');
+        if (!res.success || !res.users.length) { tb.innerHTML = '<tr><td colspan="5" class="text-center text-slate-400 py-3">Kosong</td></tr>'; return; }
+        tb.innerHTML = res.users.map(u => `<tr class="hover:bg-slate-50"><td class="py-2 px-2 font-semibold">${u.username}</td><td class="py-2 px-2">${u.nama}</td><td class="py-2 px-2">${u.role}</td><td class="py-2 px-2">${u.status}</td><td class="py-2 px-2 text-center"><button type="button" onclick="document.getElementById('usrUsername').value='${u.username}';document.getElementById('usrNama').value='${u.nama}';document.getElementById('usrRole').value='${u.role}';document.getElementById('usrStatus').value='${u.status}';" class="px-2 py-1 rounded border border-slate-300 text-primary-theme"><i class="bi bi-pencil"></i></button></td></tr>`).join('');
+      };
+      if (isPWA()) {
+        callGasApi('getUsersList', []).then(renderUsers).catch(err => showToast('Gagal memuat user: ' + (err.message || err), 'error'));
+        return;
+      }
+      if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
+      google.script.run.withSuccessHandler(renderUsers).getUsersList();
+    }
+    function handleSimpanUser(e) {
+      e.preventDefault();
+      const userObj = {
+        username: document.getElementById('usrUsername').value.trim(), password: document.getElementById('usrPassword').value.trim(),
+        nama: document.getElementById('usrNama').value.trim(), role: document.getElementById('usrRole').value, status: document.getElementById('usrStatus').value,
+        petugas: CURRENT_USER ? CURRENT_USER.nama : 'Admin'
+      };
+      if (isPWA()) {
+        showLoading('Menyimpan akun...');
+        callGasApi('simpanUser', [userObj]).then(res => {
+          hideLoading();
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) { e.target.reset(); muatUsersList(); }
+        }).catch(err => {
+          hideLoading();
+          showToast('Gagal menyimpan akun: ' + (err.message || err), 'error');
+        });
+        return;
+      }
+      if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
+      showLoading('Menyimpan akun...');
+      google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) { e.target.reset(); muatUsersList(); } }).simpanUser(userObj);
+    }
+    function muatLogAktivitas() {
+      const renderLogs = res => {
+        const tb = document.getElementById('tbodyLogAktivitas');
+        if (!res.success || !res.logs.length) { tb.innerHTML = '<tr><td colspan="4" class="text-center text-slate-400 py-3">Belum ada log</td></tr>'; return; }
+        tb.innerHTML = res.logs.map(l => `<tr><td class="py-1.5 px-2 text-slate-500">${l.waktu.slice(0,19).replace('T',' ')}</td><td class="py-1.5 px-2 font-semibold">${l.petugas}</td><td class="py-1.5 px-2">${l.aksi}</td><td class="py-1.5 px-2">${l.detail}</td></tr>`).join('');
+      };
+      if (isPWA()) {
+        callGasApi('getLogAktivitas', []).then(renderLogs).catch(err => showToast('Gagal memuat log: ' + (err.message || err), 'error'));
+        return;
+      }
+      if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
+      google.script.run.withSuccessHandler(renderLogs).getLogAktivitas();
     }
     function handleNaikKelasMassal() {
       const a = document.getElementById('nkAsal').value.trim(), t = document.getElementById('nkTujuan').value.trim(), st = document.getElementById('nkStatus').value;
