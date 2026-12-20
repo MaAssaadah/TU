@@ -1712,11 +1712,21 @@
       }
       if (isPWA()) {
         showLoading(editId ? 'Memperbarui...' : 'Menyimpan...');
-        callGasApi(editId ? 'editTransaksi' : 'tambahTransaksi', [p]).then(res => {
-          hideLoading();
-          showToast(res.message, res.success ? 'success' : 'error');
-          if (res.success) { resetFormKeuangan(); refreshData(); }
-        }).catch(err => { hideLoading(); showToast('Gagal menyimpan (PWA): ' + (err.message || err), 'error'); });
+        const kirimPwa = (payload) => {
+          callGasApi(editId ? 'editTransaksi' : 'tambahTransaksi', [payload]).then(res => {
+            hideLoading();
+            showToast(res.message, res.success ? 'success' : 'error');
+            if (res.success) { resetFormKeuangan(); refreshData(); }
+          }).catch(err => { hideLoading(); showToast('Gagal menyimpan (PWA): ' + (err.message || err), 'error'); });
+        };
+        const fiPwa = document.getElementById('trxFile');
+        if (!editId && fiPwa && fiPwa.files && fiPwa.files[0]) {
+          const f = fiPwa.files[0], r = new FileReader();
+          r.onload = ev => { p.fileData = ev.target.result.split(',')[1]; p.fileName = f.name; p.mimeType = f.type; kirimPwa(p); };
+          r.readAsDataURL(f);
+        } else {
+          kirimPwa(p);
+        }
         return;
       }
       if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS untuk menyimpan transaksi.', 'info'); return; }
