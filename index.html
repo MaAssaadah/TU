@@ -1634,8 +1634,14 @@
       const tingkat = getTingkatKelas(s ? s.kelas : '');
       const tarifSpp = Number(APP_SETTINGS.nominalSppDefault) || 0;
       const bulanDipilih = parseInt((document.getElementById('sppBulan') && document.getElementById('sppBulan').value) || (new Date().getMonth() + 1), 10);
-      const tahunDipilih = String((document.getElementById('sppTahun') && document.getElementById('sppTahun').value) || new Date().getFullYear());
-      const jumlahBulanSpp = (bulanDipilih >= 1 && bulanDipilih <= 12) ? bulanDipilih : 12;
+      const tahunDipilihNum = parseInt((document.getElementById('sppTahun') && document.getElementById('sppTahun').value) || new Date().getFullYear(), 10);
+      const tahunDipilih = String(tahunDipilihNum);
+
+      // Hitung berbasis Tahun Ajaran (Juli s.d. Juni) agar tunggakan tidak hilang saat pergantian tahun kalender
+      const tahunAwalTA = bulanDipilih >= 7 ? tahunDipilihNum : tahunDipilihNum - 1;
+      const tahunAkhirTA = tahunAwalTA + 1;
+      const labelTA = `${tahunAwalTA}/${tahunAkhirTA}`;
+      const jumlahBulanSpp = bulanDipilih >= 7 ? (bulanDipilih - 6) : (bulanDipilih + 6);
       const totalTagihanSpp = tarifSpp * jumlahBulanSpp;
 
       const items = [];
@@ -1659,8 +1665,8 @@
         );
       }
 
-      // SPP berlaku untuk semua tingkat (X, XI, XII)
-      items.push({ label: `SPP (${jumlahBulanSpp} Bulan s.d. ${BULAN_INDO[String(jumlahBulanSpp).padStart(2, '0')]} ${tahunDipilih})`, kw: 'spp', tagihan: totalTagihanSpp, isSpp: true });
+      // SPP berlaku untuk semua tingkat (X, XI, XII) berbasis Tahun Ajaran
+      items.push({ label: `SPP TA ${labelTA} (${jumlahBulanSpp} Bln s.d. ${BULAN_INDO[String(bulanDipilih).padStart(2, '0')]} ${tahunDipilih})`, kw: 'spp', tagihan: totalTagihanSpp, isSpp: true });
 
       // Kegiatan dinamis difilter berdasarkan targetKelas ('Semua', 'X', 'XI', 'XII')
       KEGIATAN_LIST.forEach(kg => {
@@ -1678,7 +1684,11 @@
           const cocokKw = (t.kategori || '').toLowerCase().includes(it.kw) || (t.keterangan || '').toLowerCase().includes(it.kw);
           if (!cocokKw) return false;
           if (it.isSpp) {
-            return String(t.keterangan || '').includes(tahunDipilih) || String(t.tanggal || '').startsWith(tahunDipilih);
+            const ket = String(t.keterangan || '');
+            const tgl = String(t.tanggal || '');
+            const tglStart = `${tahunAwalTA}-07-01`;
+            const tglEnd = `${tahunAkhirTA}-06-30`;
+            return ket.includes(String(tahunAwalTA)) || ket.includes(String(tahunAkhirTA)) || (tgl >= tglStart && tgl <= tglEnd);
           }
           return true;
         }).reduce((a, c) => a + (Number(c.nominal) || 0), 0);
