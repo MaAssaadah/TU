@@ -165,99 +165,6 @@
       body.layout-top #sidebar #navMenu { width: 100%; overflow-x: auto; flex-wrap: nowrap !important; padding-bottom: 4px; }
     }
 
-    #sidebar {
-      width: 260px;
-      background-color: var(--sidebar-color);
-      color: var(--sidebar-text);
-      border-right: 3px solid var(--accent-color);
-      display: flex;
-      flex-direction: column;
-      flex-shrink: 0;
-      transition: transform 0.25s ease, width 0.25s ease;
-      z-index: 40;
-    }
-
-    @media (min-width: 1024px) {
-      #sidebar {
-        position: sticky;
-        top: 0;
-        height: 100vh;
-        overflow-y: auto;
-      }
-      body.sidebar-collapsed #sidebar {
-        display: none !important;
-      }
-      body.sidebar-collapsed #mainContent {
-        width: 100% !important;
-      }
-    }
-
-    @media (max-width: 1023.98px) {
-      #sidebar {
-        position: fixed;
-        top: 0;
-        left: 0;
-        height: 100vh;
-        overflow-y: auto;
-        transform: translateX(-100%);
-      }
-      #sidebar.show { transform: translateX(0); }
-    }
-
-    #mainContent {
-      flex: 1 1 auto;
-      min-width: 0;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      overflow-x: clip;
-    }
-
-    /* Mode Menu di Atas (Topbar) */
-    body.layout-top #appBody {
-      flex-direction: column !important;
-    }
-    body.layout-top #sidebar {
-      display: flex !important;
-      width: 100% !important;
-      height: auto !important;
-      position: sticky !important;
-      top: 0;
-      left: 0;
-      flex-direction: row !important;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0.6rem 1.25rem !important;
-      border-right: none;
-      border-bottom: 3px solid var(--accent-color);
-      transform: none !important;
-      gap: 0.5rem;
-    }
-    body.layout-top #mainContent {
-      width: 100% !important;
-      flex: 1 1 auto;
-    }
-    body.layout-top #sidebar .quick-theme-box,
-    body.layout-top #sidebar .sidebar-divider { display: none !important; }
-    body.layout-top #sidebar #navMenu {
-      flex-direction: row !important;
-      flex-wrap: wrap;
-      gap: 0.25rem;
-      margin: 0 !important;
-    }
-    body.layout-top #sidebar .nav-link { padding: 0.45rem 0.75rem !important; font-size: 0.8rem !important; }
-    body.layout-top #sidebar .sidebar-user-box {
-      display: flex;
-      align-items: center;
-      gap: 0.75rem;
-      padding: 0 !important;
-      border: none !important;
-    }
-    body.layout-top #desktopTopbar,
-    body.layout-top #mobileTopbar { display: none !important; }
-
     .nav-link {
       display: flex;
       align-items: center;
@@ -1076,13 +983,39 @@
     function handleTemplateFileUpload(event, settingKey, inputId, prefix) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
-      if (!isGAS()) {
-        showToast('Mode Preview: Deploy ke Google Apps Script untuk upload template ke Drive.', 'info');
+      if (!isGAS() && !isPWA()) {
+        showToast('Mode Preview: Deploy ke Google Apps Script atau hubungkan URL PWA untuk upload template ke Drive.', 'info');
         return;
       }
       const reader = new FileReader();
       reader.onload = function(e) {
+        const payload = {
+          settingKey: settingKey,
+          prefix: prefix,
+          fileName: file.name,
+          mimeType: file.type,
+          fileData: e.target.result.split(',')[1]
+        };
         showLoading('Mengunggah template ke Google Drive...');
+        if (isPWA()) {
+          callGasApi('uploadTemplateFile', [payload])
+            .then(res => {
+              hideLoading();
+              if (res.success) {
+                document.getElementById(inputId).value = res.url;
+                APP_SETTINGS[settingKey] = res.url;
+                updateTemplateLinks(APP_SETTINGS);
+                showToast(res.message, 'success');
+              } else {
+                showToast(res.message, 'error');
+              }
+            })
+            .catch(err => {
+              hideLoading();
+              showToast('Gagal upload template: ' + (err.message || err), 'error');
+            });
+          return;
+        }
         google.script.run
           .withSuccessHandler(res => {
             hideLoading();
@@ -1099,13 +1032,7 @@
             hideLoading();
             showToast('Gagal upload template: ' + err.message, 'error');
           })
-          .uploadTemplateFile({
-            settingKey: settingKey,
-            prefix: prefix,
-            fileName: file.name,
-            mimeType: file.type,
-            fileData: e.target.result.split(',')[1]
-          });
+          .uploadTemplateFile(payload);
       };
       reader.readAsDataURL(file);
     }
@@ -1954,42 +1881,6 @@
       if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
       google.script.run.withSuccessHandler(renderLogs).getLogAktivitas();
     }
-    function handleNaikKelasMassal() {
-      const a = document.getElementById('nkAsal').value.trim(), t = document.getElementById('nkTujuan').value.trim(), st = document.getElementById('nkStatus').value;
-      if (!a) { showToast('Isi kelas asal.', 'error'); return; }
-      bukaConfirmModal(`Pindahkan siswa aktif dari "${a}" ke "${t || st}"?`, () => {
-        if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS.', 'info'); return; }
-        showLoading('Memproses...');
-        google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) refreshData(); }).naikKelasMassal(a, t, st, CURRENT_USER ? CURRENT_USER.nama : 'Admin');
-      });
-    }
-
-    function muatUsersList() {
-      if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
-      google.script.run.withSuccessHandler(res => {
-        const tb = document.getElementById('tbodyUsersList');
-        if (!res.success || !res.users.length) { tb.innerHTML = '<tr><td colspan="5" class="text-center text-slate-400 py-3">Kosong</td></tr>'; return; }
-        tb.innerHTML = res.users.map(u => `<tr class="hover:bg-slate-50"><td class="py-2 px-2 font-semibold">${u.username}</td><td class="py-2 px-2">${u.nama}</td><td class="py-2 px-2">${u.role}</td><td class="py-2 px-2">${u.status}</td><td class="py-2 px-2 text-center"><button type="button" onclick="document.getElementById('usrUsername').value='${u.username}';document.getElementById('usrNama').value='${u.nama}';document.getElementById('usrRole').value='${u.role}';document.getElementById('usrStatus').value='${u.status}';" class="px-2 py-1 rounded border border-slate-300 text-primary-theme"><i class="bi bi-pencil"></i></button></td></tr>`).join('');
-      }).getUsersList();
-    }
-    function handleSimpanUser(e) {
-      e.preventDefault();
-      if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
-      showLoading('Menyimpan akun...');
-      google.script.run.withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) { e.target.reset(); muatUsersList(); } }).simpanUser({
-        username: document.getElementById('usrUsername').value.trim(), password: document.getElementById('usrPassword').value.trim(),
-        nama: document.getElementById('usrNama').value.trim(), role: document.getElementById('usrRole').value, status: document.getElementById('usrStatus').value,
-        petugas: CURRENT_USER ? CURRENT_USER.nama : 'Admin'
-      });
-    }
-    function muatLogAktivitas() {
-      if (!isGAS()) { showToast('Mode Preview.', 'info'); return; }
-      google.script.run.withSuccessHandler(res => {
-        const tb = document.getElementById('tbodyLogAktivitas');
-        if (!res.success || !res.logs.length) { tb.innerHTML = '<tr><td colspan="4" class="text-center text-slate-400 py-3">Belum ada log</td></tr>'; return; }
-        tb.innerHTML = res.logs.map(l => `<tr><td class="py-1.5 px-2 text-slate-500">${l.waktu.slice(0,19).replace('T',' ')}</td><td class="py-1.5 px-2 font-semibold">${l.petugas}</td><td class="py-1.5 px-2">${l.aksi}</td><td class="py-1.5 px-2">${l.detail}</td></tr>`).join('');
-      }).getLogAktivitas();
-    }
 
     function cetakKuitansi(id) {
       const t = DB.keuangan.find(x => x.id === id); if (!t) return;
@@ -2083,6 +1974,8 @@
       applySettingsToUI(APP_SETTINGS);
       if (isGAS()) {
         google.script.run.withSuccessHandler(s => { if (s) { APP_SETTINGS = Object.assign({}, APP_SETTINGS, s); applySettingsToUI(APP_SETTINGS); } }).getSettings();
+      } else if (isPWA() && navigator.onLine) {
+        callGasApi('getSettings', []).then(s => { if (s) { APP_SETTINGS = Object.assign({}, APP_SETTINGS, s); applySettingsToUI(APP_SETTINGS); } }).catch(() => {});
       }
       try {
         const raw = localStorage.getItem('simtu_user_session');
