@@ -1105,18 +1105,17 @@
         <div class="flex flex-wrap gap-2 items-center">
           <input type="text" value="${k.nama || ''}" oninput="KEGIATAN_LIST[${i}].nama=this.value" placeholder="Nama Kegiatan" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
           <input type="number" value="${k.nominal || 0}" oninput="KEGIATAN_LIST[${i}].nominal=Number(this.value)||0" placeholder="Nominal" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+          <select onchange="KEGIATAN_LIST[${i}].targetKelas=this.value" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" title="Target Kelas">
+            <option value="Semua" ${(k.targetKelas || 'Semua') === 'Semua' ? 'selected' : ''}>Semua Kelas</option>
+            <option value="X" ${k.targetKelas === 'X' ? 'selected' : ''}>Kelas X</option>
+            <option value="XI" ${k.targetKelas === 'XI' ? 'selected' : ''}>Kelas XI</option>
+            <option value="XII" ${k.targetKelas === 'XII' ? 'selected' : ''}>Kelas XII</option>
+          </select>
           <button type="button" onclick="KEGIATAN_LIST.splice(${i},1); renderAdminKegiatanList();" class="px-2 py-1.5 rounded-lg border border-rose-300 text-rose-600 hover:bg-rose-50"><i class="bi bi-trash"></i></button>
         </div>
       `).join('');
     }
-    function tambahBarisKegiatan() { KEGIATAN_LIST.push({ nama: '', nominal: 0 }); renderAdminKegiatanList(); }
-
-    function populateKategoriDatalist() {
-      const base = ['SPP', 'Pendaftaran', 'MPLS', 'Foto & Map Raport', 'Seragam Batik', 'Seragam Olahraga', 'Seragam Kurta', 'Seragam Alamamater', 'Operasional', 'Gaji/Honor', 'ATK'];
-      KEGIATAN_LIST.forEach(k => { if (k.nama) base.push(k.nama); });
-      const dl = document.getElementById('kategoriList');
-      if (dl) dl.innerHTML = base.map(b => `<option value="${b}">`).join('');
-    }
+    function tambahBarisKegiatan() { KEGIATAN_LIST.push({ nama: '', nominal: 0, targetKelas: 'Semua' }); renderAdminKegiatanList(); }
 
     function applySettingsToUI(s) {
       if (!s) return;
@@ -1340,30 +1339,24 @@
       }
     }
 
-    function renderDashboard() {
-      let m = 0, k = 0;
-      DB.keuangan.forEach(t => { if (t.jenis === 'Pemasukan') m += t.nominal; else k += t.nominal; });
-      document.getElementById('statPemasukan').textContent = formatRupiah(m);
-      document.getElementById('statPengeluaran').textContent = formatRupiah(k);
-      document.getElementById('statSaldo').textContent = formatRupiah(m - k);
-      document.getElementById('statSiswa').textContent = DB.siswa.filter(s => (s.status || '').toLowerCase() === 'aktif').length;
-      document.getElementById('statSurat').textContent = `${DB.surat.filter(s => s.jenis === 'Surat Masuk').length} / ${DB.surat.filter(s => s.jenis === 'Surat Keluar').length}`;
-
-      document.getElementById('dashRecentTrx').innerHTML = DB.keuangan.slice(0, 5).map(t => `
-        <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
-          <div class="truncate pr-2"><div class="font-semibold text-slate-700 truncate">${t.keterangan}</div><div class="text-[10px] text-slate-400">${t.tanggal} • ${t.kategori}</div></div>
-          <span class="font-bold shrink-0 ${t.jenis === 'Pemasukan' ? 'text-emerald-600' : 'text-rose-600'}">${formatRupiah(t.nominal)}</span>
-        </div>
-      `).join('') || '<p class="text-slate-400 py-4 text-center">Belum ada transaksi</p>';
-
-      document.getElementById('dashRecentSurat').innerHTML = DB.surat.slice(0, 5).map(s => `
-        <div class="flex items-center justify-between py-2 border-b border-slate-100 last:border-0">
-          <div class="truncate pr-2"><div class="font-semibold text-slate-700 truncate">${s.perihal}</div><div class="text-[10px] text-slate-400">${s.nomor} • ${s.tanggal}</div></div>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold shrink-0 ${s.jenis === 'Surat Masuk' ? 'bg-sky-100 text-sky-700' : 'bg-amber-100 text-amber-700'}">${s.jenis}</span>
-        </div>
-      `).join('') || '<p class="text-slate-400 py-4 text-center">Belum ada arsip surat</p>';
-
-      renderDashChart();
+    function populateKategoriDatalist() {
+      const dl = document.getElementById('kategoriList');
+      if (!dl) return;
+      const defaultKategori = [
+        'SPP',
+        'Pendaftaran',
+        'MPLS',
+        'Foto & Map Raport',
+        'Seragam Batik',
+        'Seragam Olahraga',
+        'Seragam Kurta',
+        'Seragam Alamamater'
+      ];
+      const kegiatanNames = (KEGIATAN_LIST || [])
+        .map(k => (k && k.nama ? String(k.nama).trim() : ''))
+        .filter(Boolean);
+      const allKategori = [...new Set([...defaultKategori, ...kegiatanNames])];
+      dl.innerHTML = allKategori.map(k => `<option value="${k}">`).join('');
     }
 
     function renderDashChart() {
@@ -1547,48 +1540,72 @@
 
     function hapusTransaksiUI(id) {
       bukaConfirmModal(`Yakin ingin menghapus transaksi ${id}?`, () => {
-        const petugas = CURRENT_USER ? CURRENT_USER.nama : 'Petugas';
+        const petugas = CURRENT_USER ? CURRENT_USER.nama : 'System';
         if (isPWA()) {
-          showLoading('Menghapus...');
+          showLoading('Menghapus transaksi...');
           callGasApi('hapusTransaksi', [id, petugas]).then(res => {
             hideLoading();
             showToast(res.message, res.success ? 'success' : 'error');
             if (res.success) refreshData();
           }).catch(err => {
             hideLoading();
-            showToast('Gagal menghapus: ' + (err.message || err), 'error');
+            showToast('Gagal menghapus transaksi: ' + (err.message || err), 'error');
           });
           return;
         }
-        if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS.', 'info'); return; }
-        showLoading('Menghapus...');
-        google.script.run
-          .withSuccessHandler(res => { hideLoading(); showToast(res.message, res.success ? 'success' : 'error'); if (res.success) refreshData(); })
-          .withFailureHandler(err => { hideLoading(); showToast('Gagal menghapus: ' + (err.message || err), 'error'); })
-          .hapusTransaksi(id, petugas);
+        if (!isGAS()) { showToast('Mode Preview: Deploy ke GAS untuk menghapus transaksi.', 'info'); return; }
+        showLoading('Menghapus transaksi...');
+        google.script.run.withSuccessHandler(res => {
+          hideLoading();
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) refreshData();
+        }).hapusTransaksi(id, petugas);
       });
+    }
+
+    function getTingkatKelas(kelasStr) {
+      const k = String(kelasStr || '').trim().toUpperCase();
+      if (k.startsWith('XII') || k.startsWith('12')) return 'XII';
+      if (k.startsWith('XI') || k.startsWith('11')) return 'XI';
+      return 'X';
     }
 
     function hitungRincianSiswa(nisn) {
       const s = DB.siswa.find(x => x.nisn === nisn);
       const isP = s && (s.jk || '').toLowerCase().includes('perempuan');
+      const tingkat = getTingkatKelas(s ? s.kelas : '');
       const tarifSpp = Number(APP_SETTINGS.nominalSppDefault) || 0;
       const bulanDipilih = parseInt((document.getElementById('sppBulan') && document.getElementById('sppBulan').value) || (new Date().getMonth() + 1), 10);
       const tahunDipilih = String((document.getElementById('sppTahun') && document.getElementById('sppTahun').value) || new Date().getFullYear());
       const jumlahBulanSpp = (bulanDipilih >= 1 && bulanDipilih <= 12) ? bulanDipilih : 12;
       const totalTagihanSpp = tarifSpp * jumlahBulanSpp;
 
-      const items = [
-        { label: 'Pendaftaran', kw: 'pendaftaran', tagihan: Number(APP_SETTINGS.nominalPendaftaran) || 0 },
-        { label: 'MPLS', kw: 'mpls', tagihan: Number(APP_SETTINGS.nominalMpls) || 0 },
-        { label: 'Foto & Map Raport', kw: 'foto', tagihan: Number(APP_SETTINGS.nominalFotoMap) || 0 },
-        { label: 'Seragam Batik', kw: 'batik', tagihan: Number(APP_SETTINGS.nominalSeragamBatik) || 0 },
-        { label: `Seragam Olahraga (${isP ? 'P' : 'L'})`, kw: 'olahraga', tagihan: Number(isP ? APP_SETTINGS.nominalSeragamOlahragaP : APP_SETTINGS.nominalSeragamOlahragaL) || 0 },
-        { label: `Seragam Kurta (${isP ? 'P' : 'L'})`, kw: 'kurta', tagihan: Number(isP ? APP_SETTINGS.nominalSeragamKurtaP : APP_SETTINGS.nominalSeragamKurtaL) || 0 },
-        { label: 'Seragam Alamamater', kw: 'alamamater', tagihan: Number(APP_SETTINGS.nominalSeragamAlmamater) || 0 },
-        { label: `SPP (${jumlahBulanSpp} Bulan s.d. ${BULAN_INDO[String(jumlahBulanSpp).padStart(2, '0')]} ${tahunDipilih})`, kw: 'spp', tagihan: totalTagihanSpp, isSpp: true }
-      ];
-      KEGIATAN_LIST.forEach(kg => { if (kg.nama) items.push({ label: kg.nama, kw: kg.nama.toLowerCase(), tagihan: Number(kg.nominal) || 0 }); });
+      const items = [];
+      // Biaya siswa baru (Pendaftaran, MPLS, Foto & Map, Seragam) hanya ditagihkan untuk Kelas X
+      if (tingkat === 'X') {
+        items.push(
+          { label: 'Pendaftaran', kw: 'pendaftaran', tagihan: Number(APP_SETTINGS.nominalPendaftaran) || 0 },
+          { label: 'MPLS', kw: 'mpls', tagihan: Number(APP_SETTINGS.nominalMpls) || 0 },
+          { label: 'Foto & Map Raport', kw: 'foto', tagihan: Number(APP_SETTINGS.nominalFotoMap) || 0 },
+          { label: 'Seragam Batik', kw: 'batik', tagihan: Number(APP_SETTINGS.nominalSeragamBatik) || 0 },
+          { label: `Seragam Olahraga (${isP ? 'P' : 'L'})`, kw: 'olahraga', tagihan: Number(isP ? APP_SETTINGS.nominalSeragamOlahragaP : APP_SETTINGS.nominalSeragamOlahragaL) || 0 },
+          { label: `Seragam Kurta (${isP ? 'P' : 'L'})`, kw: 'kurta', tagihan: Number(isP ? APP_SETTINGS.nominalSeragamKurtaP : APP_SETTINGS.nominalSeragamKurtaL) || 0 },
+          { label: 'Seragam Alamamater', kw: 'alamamater', tagihan: Number(APP_SETTINGS.nominalSeragamAlmamater) || 0 }
+        );
+      }
+
+      // SPP berlaku untuk semua tingkat (X, XI, XII)
+      items.push({ label: `SPP (${jumlahBulanSpp} Bulan s.d. ${BULAN_INDO[String(jumlahBulanSpp).padStart(2, '0')]} ${tahunDipilih})`, kw: 'spp', tagihan: totalTagihanSpp, isSpp: true });
+
+      // Kegiatan dinamis difilter berdasarkan targetKelas ('Semua', 'X', 'XI', 'XII')
+      KEGIATAN_LIST.forEach(kg => {
+        if (!kg.nama) return;
+        const target = kg.targetKelas || 'Semua';
+        if (target === 'Semua' || target === tingkat) {
+          items.push({ label: kg.nama, kw: kg.nama.toLowerCase(), tagihan: Number(kg.nominal) || 0 });
+        }
+      });
+
       const trx = DB.keuangan.filter(t => t.jenis === 'Pemasukan' && t.nisn === nisn);
       let tt = 0, tb = 0;
       const rincian = items.map(it => {
