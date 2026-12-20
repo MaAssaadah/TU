@@ -452,30 +452,26 @@
                   <div><label class="block font-semibold text-slate-600 mb-1">Keterangan</label><textarea id="trxKeterangan" rows="2" required placeholder="Contoh: SPP Bulan Desember 2026" class="w-full px-3 py-2 rounded-lg border border-slate-300"></textarea></div>
                   <div><label class="block font-semibold text-slate-600 mb-1">Nominal (Rp)</label><input type="number" id="trxNominal" min="0" required class="w-full px-3 py-2 rounded-lg border border-slate-300"></div>
                   <div id="trxBuktiWrapper"><label class="block font-semibold text-slate-600 mb-1">Bukti Nota/Transfer (Opsional, Drive)</label><input type="file" id="trxFile" accept="image/*,.pdf" class="w-full text-[11px]"></div>
-                  <button type="submit" id="btnSubmitTrx" class="w-full py-2.5 rounded-xl bg-primary-theme text-white font-semibold hover:opacity-95 flex items-center justify-center gap-1.5"><i class="bi bi-save"></i> Simpan Transaksi</button>
+                  <div class="flex gap-2">
+                    <button type="button" id="btnAddToCart" onclick="tambahKeKeranjangTrx()" class="flex-1 py-2.5 rounded-xl border border-primary-theme text-primary-theme font-semibold hover:bg-emerald-50 flex items-center justify-center gap-1"><i class="bi bi-cart-plus"></i> + Keranjang</button>
+                    <button type="submit" id="btnSubmitTrx" class="flex-1 py-2.5 rounded-xl bg-primary-theme text-white font-semibold hover:opacity-95 flex items-center justify-center gap-1.5"><i class="bi bi-save"></i> Simpan</button>
+                  </div>
                 </form>
-              </div>
 
-              <div class="lg:col-span-8 app-card p-4 space-y-3">
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs">
-                  <input type="text" id="filterKeuCari" oninput="renderKeuangan()" placeholder="Cari ID, keterangan..." class="px-3 py-2 rounded-lg border border-slate-300">
-                  <select id="filterKeuJenis" onchange="renderKeuangan()" class="px-2.5 py-2 rounded-lg border border-slate-300"><option value="">Semua Jenis</option><option value="Pemasukan">Pemasukan</option><option value="Pengeluaran">Pengeluaran</option></select>
-                  <input type="date" id="filterKeuDari" onchange="renderKeuangan()" class="px-2.5 py-2 rounded-lg border border-slate-300">
-                  <input type="date" id="filterKeuSampai" onchange="renderKeuangan()" class="px-2.5 py-2 rounded-lg border border-slate-300">
-                  <button type="button" onclick="resetFilterKeuangan()" class="px-3 py-2 rounded-lg border border-slate-300 hover:bg-slate-50 font-medium">Reset</button>
-                </div>
-                <div class="flex flex-wrap gap-4 text-xs bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
-                  <span>Masuk: <b id="subMasuk" class="text-emerald-600">Rp 0</b></span>
-                  <span>Keluar: <b id="subKeluar" class="text-rose-600">Rp 0</b></span>
-                  <span>Saldo Filter: <b id="subSaldo" class="text-primary-theme">Rp 0</b></span>
-                </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-left border-collapse text-xs">
-                    <thead class="bg-slate-50 text-slate-600 uppercase text-[11px] border-b border-slate-200">
-                      <tr><th class="py-2.5 px-2">ID / Tanggal</th><th class="py-2.5 px-2">Jenis / Kategori</th><th class="py-2.5 px-2">Keterangan</th><th class="py-2.5 px-2 text-right">Nominal</th><th class="py-2.5 px-2 text-center">Aksi</th></tr>
-                    </thead>
-                    <tbody id="tbodyKeuangan" class="divide-y divide-slate-100"></tbody>
-                  </table>
+                <!-- KERANJANG PEMBAYARAN GABUNGAN (MULTI-ITEM) -->
+                <div id="trxCartBox" class="hidden mt-3 p-3 rounded-xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
+                  <div class="flex items-center justify-between">
+                    <span class="font-bold text-amber-900"><i class="bi bi-cart-check mr-1"></i> Keranjang (<span id="trxCartCount">0</span> item)</span>
+                    <button type="button" onclick="kosongkanKeranjangTrx()" class="text-[10px] text-rose-600 font-semibold hover:underline">Kosongkan</button>
+                  </div>
+                  <div id="trxCartList" class="space-y-1.5 max-h-40 overflow-y-auto"></div>
+                  <div class="flex items-center justify-between pt-2 border-t border-amber-200 font-bold text-slate-800">
+                    <span>Total Bayar</span>
+                    <span id="trxCartTotal" class="text-emerald-700">Rp 0</span>
+                  </div>
+                  <button type="button" onclick="simpanKeranjangTrx()" class="w-full py-2 rounded-xl bg-emerald-600 text-white font-semibold hover:bg-emerald-700 flex items-center justify-center gap-1.5">
+                    <i class="bi bi-check2-all"></i> Simpan Semua Item
+                  </button>
                 </div>
               </div>
             </div>
@@ -819,6 +815,7 @@
     let CURRENT_USER = null;
     let DB = { siswa: [], keuangan: [], surat: [] };
     let KEGIATAN_LIST = [];
+    let TRX_CART = [];
     let APP_SETTINGS = {
       appName: 'Sistem TU & Bendahara', schoolName: 'SMK HARAPAN BANGSA',
       schoolAddress: 'Jl. Pendidikan No. 45, Kota Bogor, Jawa Barat', schoolPhone: 'Telp. (0251) 8241234',
@@ -1545,6 +1542,110 @@
       document.getElementById('sppMultiBulanBox').classList.add('hidden');
       document.getElementById('trxTanggal').value = new Date().toISOString().split('T')[0];
       previewSiswaTerpilih();
+    }
+
+    function tambahKeKeranjangTrx() {
+      if (document.getElementById('trxEditId').value) {
+        showToast('Selesaikan atau batalkan edit transaksi terlebih dahulu.', 'info');
+        return;
+      }
+      const kategori = document.getElementById('trxKategori').value.trim();
+      const keterangan = document.getElementById('trxKeterangan').value.trim();
+      const nominal = Number(document.getElementById('trxNominal').value) || 0;
+      if (!kategori || !keterangan || nominal <= 0) {
+        showToast('Lengkapi Kategori, Keterangan, dan Nominal (> 0) sebelum menambah ke keranjang.', 'error');
+        return;
+      }
+      TRX_CART.push({
+        tanggal: document.getElementById('trxTanggal').value,
+        jenis: document.getElementById('trxJenis').value,
+        kategori: kategori,
+        nisn: document.getElementById('trxNisn').value.trim(),
+        keterangan: keterangan,
+        nominal: nominal,
+        petugas: CURRENT_USER ? CURRENT_USER.nama : 'System'
+      });
+      // Reset field item agar bendahara bisa langsung pilih item berikutnya untuk siswa yang sama
+      document.getElementById('trxKategori').value = '';
+      document.getElementById('trxKeterangan').value = '';
+      document.getElementById('trxNominal').value = '';
+      document.getElementById('sppMultiBulanBox').classList.add('hidden');
+      document.querySelectorAll('.spp-bln-chk:checked').forEach(el => { el.checked = false; });
+      renderKeranjangTrx();
+      showToast('Item ditambahkan ke keranjang.', 'success');
+    }
+
+    function hapusItemKeranjangTrx(idx) {
+      TRX_CART.splice(idx, 1);
+      renderKeranjangTrx();
+    }
+
+    function kosongkanKeranjangTrx() {
+      TRX_CART = [];
+      renderKeranjangTrx();
+    }
+
+    function renderKeranjangTrx() {
+      const box = document.getElementById('trxCartBox');
+      const list = document.getElementById('trxCartList');
+      const countEl = document.getElementById('trxCartCount');
+      const totalEl = document.getElementById('trxCartTotal');
+      if (!box || !list) return;
+      if (!TRX_CART.length) {
+        box.classList.add('hidden');
+        return;
+      }
+      box.classList.remove('hidden');
+      countEl.textContent = TRX_CART.length;
+      let total = 0;
+      list.innerHTML = TRX_CART.map((it, i) => {
+        total += Number(it.nominal) || 0;
+        return `<div class="flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-amber-200">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-700 truncate">${it.kategori}</div>
+            <div class="text-[10px] text-slate-500 truncate">${it.keterangan}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="font-bold text-emerald-700">${formatRupiah(it.nominal)}</span>
+            <button type="button" onclick="hapusItemKeranjangTrx(${i})" class="text-rose-500 hover:text-rose-700" title="Hapus"><i class="bi bi-x-circle"></i></button>
+          </div>
+        </div>`;
+      }).join('');
+      totalEl.textContent = formatRupiah(total);
+    }
+
+    function simpanKeranjangTrx() {
+      if (!TRX_CART.length) return;
+      const items = TRX_CART.map(it => Object.assign({}, it));
+      if (isPWA() && !navigator.onLine) {
+        if (typeof addToOfflineQueue === 'function') addToOfflineQueue('tambahTransaksiMassal', [items]);
+        showToast(`Offline: ${items.length} item disimpan ke antrean & akan disinkronkan saat online.`, 'info');
+        kosongkanKeranjangTrx();
+        resetFormKeuangan();
+        return;
+      }
+      if (isPWA()) {
+        showLoading(`Menyimpan ${items.length} item pembayaran...`);
+        callGasApi('tambahTransaksiMassal', [items]).then(res => {
+          hideLoading();
+          showToast(res.message, res.success ? 'success' : 'error');
+          if (res.success) { kosongkanKeranjangTrx(); resetFormKeuangan(); refreshData(); }
+        }).catch(err => {
+          hideLoading();
+          showToast('Gagal menyimpan keranjang (PWA): ' + (err.message || err), 'error');
+        });
+        return;
+      }
+      if (!isGAS()) {
+        showToast(`Mode Preview: ${items.length} item siap disimpan (Deploy ke GAS).`, 'info');
+        return;
+      }
+      showLoading(`Menyimpan ${items.length} item pembayaran...`);
+      google.script.run.withSuccessHandler(res => {
+        hideLoading();
+        showToast(res.message, res.success ? 'success' : 'error');
+        if (res.success) { kosongkanKeranjangTrx(); resetFormKeuangan(); refreshData(); }
+      }).tambahTransaksiMassal(items);
     }
 
     function handleTambahTransaksi(e) {
